@@ -871,7 +871,14 @@ app.post('/api/sarang-download', async (req, res) => {
     // submissions were treated as bots and got no key. Renamed to a name no
     // autofill matches; the old name is deliberately ignored (a cached copy of
     // the old page may still post it).
-    if (req.body.hp_q7x) {
+    // 2026-12-09 — Edge/Firefox autofill and password managers can still fill a hidden field, so real
+    // visitors there got no key. The page no longer has the field; a cached old page may still post it,
+    // so it is only honoured when it matches none of the visitor's own typed values (autofill copies them).
+    // The real bot check is now the time the form was open: a script posting at once sends openMs under 1 second.
+    const hpv = typeof req.body.hp_q7x === 'string' ? req.body.hp_q7x.trim().toLowerCase() : '';
+    const own = ['name', 'email', 'phone', 'businessName', 'country', 'state', 'city'].map((k) => (typeof req.body[k] === 'string' ? req.body[k].trim().toLowerCase() : '')).filter(Boolean);
+    const tooFast = typeof req.body.openMs === 'number' && req.body.openMs > 0 && req.body.openMs < 1000;
+    if ((hpv && !own.includes(hpv)) || tooFast) {
       return res.json({ success: true, downloadUrl: SARANG_DOWNLOAD_URL });
     }
 
